@@ -60,6 +60,12 @@ Set up the "clean-motion-video" skill on this computer, learn it completely, and
      (other agents: -a codex | antigravity | gemini-cli | cursor | github-copilot | opencode | windsurf)
    - Install the HyperFrames skills it builds on:
        npx skills add heygen-com/hyperframes -g -a claude-code -y
+   - Install the two REQUIRED design skills (every motion graphic, card, icon and animation follows them;
+     apple-design is the primary one):
+       npx skills add emilkowalski/skills --skill apple-design -g -a claude-code -y
+       npx skills add Leonxlnx/taste-skill -g -a claude-code -y
+     (if --skill isn't supported, clone https://github.com/emilkowalski/skills and copy skills/apple-design into
+     the agent's skills folder; same for https://github.com/Leonxlnx/taste-skill and its skills/taste-skill)
    - If npx can't reach the repository (it is private), clone it with git
      (https://github.com/agbibrightlucien/motion-graphics-skill.git) and run install/install.ps1 on Windows or
      install/install.sh on macOS/Linux. If git asks me to sign in to GitHub, stop and tell me.
@@ -93,6 +99,8 @@ Set up the "clean-motion-video" skill on this computer, learn it completely, and
      SKILL/examples/compound-interest/ (read its plan, scenes and scripts to see a finished video's source)
    - the HyperFrames skill you installed (its SKILL.md and the references it lists), since every video is a
      HyperFrames project
+   - the apple-design skill in full, and design-taste-frontend's SKILL.md plus references/motion.md, cards.md and
+     icons.md: they are the design rules for every graphic and animation (apple-design first)
    Then give me a short summary: what the skill can make, the steps of a video from idea to delivered files,
    the footage-editing steps, the voices available, and the rules it enforces. Keep it to one screen.
 
@@ -152,6 +160,12 @@ npx skills add agbibrightlucien/motion-graphics-skill -g -a claude-code
 
 # 2) the HyperFrames skills it builds on (same agent flags)
 npx skills add heygen-com/hyperframes -g -a claude-code
+
+# 3) REQUIRED design skills for every motion graphic, card, icon and animation (apple-design first)
+npx skills add emilkowalski/skills --skill apple-design -g -a claude-code
+npx skills add Leonxlnx/taste-skill -g -a claude-code
+#   if --skill isn't supported by your skills CLI version: clone the repository and copy the folder
+#   skills/apple-design (and taste-skill's skills/taste-skill, installed as design-taste-frontend) into your agent's skills folder
 ```
 Leave out `-g` to install into the current project only. Add `-y` to skip the prompts.
 
@@ -237,6 +251,8 @@ skills/clean-motion-video/     the skill (this is what gets installed)
   scripts/cmv.py               pipeline: new, voice, voices, assemble, cta, thumb, tiktok, package, chapters, master, setup, hf …
   scripts/footage.py           footage editing: ingest (cut + clean + transcribe), beats, face, cutout, scaffold
   scripts/review_joins.py      lists every cut in a footage edit so each join can be checked
+  scripts/take.py              face-beat engine for style B (framing, push-ins) and the face-first style "take"
+  scripts/theme.py             per-video Apple-style theme from the video's own colours + SF-style icons
   scripts/fetch_images.py      free-licensed real images (Wikimedia Commons, Openverse)
   scripts/fetch_sfx_variants.py, add_sfx_variants.py   grow the sound kit (CC0)
   scripts/longform/            scene builder + checker for chaptered long films, with a real example
@@ -268,3 +284,5 @@ docs/images/                   screenshots used in this README
 - Voices: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), run through HyperFrames.
 - Rendering: [HyperFrames](https://github.com/heygen-com/hyperframes) by HeyGen.
 - The default visual language was studied from short-form "UI motion design" videos; all graphics are original.
+- Design rules: the [apple-design](https://github.com/emilkowalski/skills/tree/main/skills/apple-design) skill by
+  Emil Kowalski (MIT) and [taste-skill](https://github.com/Leonxlnx/taste-skill) (MIT), installed separately, not bundled.

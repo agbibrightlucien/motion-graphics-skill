@@ -26,6 +26,23 @@ unless they say otherwise.
 HyperFrames, and installs the HyperFrames library sounds into the kit. Kokoro (voice) and Parakeet
 (word timing) models download automatically the first time they're used (a few hundred MB).
 
+## Design skills: REQUIRED for every graphic and animation
+Before designing or changing any motion graphic, card, panel, icon, chart, layout or animation (footage mode and
+narrated explainers alike), **load and follow these two skills**. Install them if they're missing (README, Install).
+1. **`apple-design`** (Emil Kowalski, https://github.com/emilkowalski/skills/tree/main/skills/apple-design): the
+   primary reference. Critically damped springs (damping 1.0, response 0.3–0.5 s) with no overshoot unless momentum;
+   materials (translucent glass only where a surface floats over video: blur + saturate + a bright top edge); surfaces
+   that materialise (blur and scale together); one path in and out, anchored origins; size-specific tracking and
+   leading; restraint (every element earns its place).
+2. **`design-taste-frontend`** (taste-skill, https://github.com/Leonxlnx/taste-skill): cards barely there (one step off
+   the ground, a 1px hairline, no blurred shadow at rest, two levels at most), one interface icon line set, never
+   violet, running text in the ink, entrance curve cubic-bezier(.22,1,.36,1), headlines rising line by line out of
+   word masks (700 ms, 80 ms apart), the rest fading up 12 px (520 ms, 60 ms apart), nothing bouncing. Its
+   page-building workflow, gate and photo/icon fetchers are for websites: don't run them on a video project.
+The kit already encodes both (`footage-kit.css` Apple layer + `ap-*` components, `cm-kit.js` Apple motion:
+`CM.spring`, `CM.riseWords`, `CM.fadeUp`, `CM.materialize`, `theme.py` icons and themes). Read the skills anyway: they
+decide everything the kit doesn't cover, and every new panel must pass their rules.
+
 ## Running commands: let the user watch
 Long commands (voice, render, chapters) take minutes. Run them in the background if your agent can,
 and let their output stream: never pipe them through `tail`/`head`/`grep` (that hides everything until
@@ -42,6 +59,12 @@ skill still applies: HyperFrames rules, assemble, check, snapshots, master, pack
 - **Every split beat shows what that line names.** For real places, food, schools, brands and events,
   fetch real images (licensed, credited) or use the user's photos. Numbers go on stat cards, lists on
   checklists. This is what makes it theirs, so do it at almost every beat.
+- **Style B (default for talking videos):** style A's motion-graphics split beats + take's face beats (wide and tight
+  framing taking turns, quick push-ins on the word that matters), no captions. `footage.py beats` (B is the default);
+  `--style take` is the face-first version with captions and fact/proof/list beats. See the reference.
+- **Apple design, a theme per video:** style B's graphics follow Apple's design language (sentence-case Inter type scale,
+  iOS widgets and lists, SF-style icons, spring motion), and each video gets its own light / dark / tinted theme and
+  system accent from the speaker's outfit and background (`footage.py theme`). See the reference.
 - **Style A, five layouts:** graphics + the face, with five layouts (A1 classic, A2 flip, A4 big stage, A5 floating card,
   A6 half and half) mixed per video and a per-video look (window shape, background, entrance, captions). Styles B and
   fused are retired. The head is measured over the whole edit so it is never cut off; see the reference.

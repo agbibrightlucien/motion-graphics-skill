@@ -346,5 +346,105 @@
     return t + dur;
   };
 
+
+  // ---------- Apple motion v2 (root data-design="apple") ----------
+  // From the installed skills: apple-design (critically damped springs, damping 1.0, response 0.3-0.5 s; no overshoot
+  // unless a gesture carried momentum; materials "materialise" by blur and scale together; enter and exit on one path)
+  // and design-taste-frontend motion.md (entrance curve cubic-bezier(.22,1,.36,1); headline rises line by line out of
+  // word masks, 700 ms, lines 80 ms apart; what follows fades up 12 px, 520 ms, 60 ms apart; nothing bounces).
+  CM.bezier = function (x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const X = (t) => ((ax * t + bx) * t + cx) * t, Y = (t) => ((ay * t + by) * t + cy) * t, dX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+    return function (p) {
+      if (p <= 0) return 0; if (p >= 1) return 1;
+      let t = p;
+      for (let i = 0; i < 8; i++) { const e = X(t) - p, d = dX(t); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; t -= e / d; }
+      return Y(Math.min(1, Math.max(0, t)));
+    };
+  };
+  CM.EASE_ENTER = CM.bezier(0.22, 1, 0.36, 1);      // an entrance settling
+  CM.EASE_UI = CM.bezier(0.2, 0.8, 0.2, 1);         // a UI step
+  // A spring as a GSAP ease: Apple's two parameters. damping 1 = critically damped (no overshoot).
+  // Returns { ease, dur }: dur is the spring's own settle time for that response, ease runs 0 -> 1 over it.
+  CM.spring = function (response = 0.4, damping = 1) {
+    const w = (2 * Math.PI) / response;
+    const f = damping >= 1
+      ? (t) => 1 - (1 + w * t) * Math.exp(-w * t)
+      : (t) => { const wd = w * Math.sqrt(1 - damping * damping);
+                 return 1 - Math.exp(-damping * w * t) * (Math.cos(wd * t) + (damping * w / wd) * Math.sin(wd * t)); };
+    let dur = response;
+    while (dur < 4 * response && Math.abs(1 - f(dur)) > 0.002) dur += 0.01;
+    const end = f(dur);
+    return { ease: (p) => (p >= 1 ? 1 : f(p * dur) / end), dur: Math.round(dur * 1000) / 1000 };
+  };
+  CM.SPRING = CM.spring(0.45, 1).ease;              // the house spring curve (critically damped)
+  CM.isApple = function (el) {
+    try {
+      const n = Array.isArray(el) ? el[0] : (el && el.length && !el.nodeType ? el[0] : el);
+      return !!((n && n.closest && n.closest('[data-design="apple"]')) || document.querySelector('[data-design="apple"]'));
+    } catch (e) { return false; }
+  };
+  // Wrap every word of el in a mask (.aw > span), keeping inline markup (<b>) around its words. Measured once.
+  CM.maskWords = function (el) {
+    if (!el || el.dataset.masked) return Array.from(el ? el.querySelectorAll(".aw > span") : []);
+    const walk = (node) => {
+      Array.from(node.childNodes).forEach((c) => {
+        if (c.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          c.textContent.split(/(\s+)/).forEach((part) => {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            const m = document.createElement("span"); m.className = "aw";
+            const w = document.createElement("span"); w.textContent = part; m.appendChild(w); frag.appendChild(m);
+          });
+          c.replaceWith(frag);
+        } else if (c.nodeType === 1 && !c.classList.contains("aw")) walk(c);
+      });
+    };
+    walk(el); el.dataset.masked = "1";
+    return Array.from(el.querySelectorAll(".aw > span"));
+  };
+  // Headline: rises line by line out of its word masks (700 ms each, lines 80 ms apart).
+  CM.riseWords = function (tl, el, t, o = {}) {
+    const words = CM.maskWords(el);
+    if (!words.length) return t;
+    const lines = []; let top = null;
+    words.forEach((w) => { const y = Math.round(w.parentNode.offsetTop); if (y !== top) { lines.push([]); top = y; } lines[lines.length - 1].push(w); });
+    const d = o.dur ?? 0.7, gap = o.gap ?? 0.08;
+    lines.forEach((ln, i) => tl.fromTo(ln, { yPercent: 108 }, { yPercent: 0, duration: d, ease: CM.EASE_ENTER }, t + i * gap));
+    tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.01 }, t);
+    return t + d + (lines.length - 1) * gap;
+  };
+  // What follows a headline: fades up 12 px, 520 ms.
+  CM.fadeUp = function (tl, el, t, o = {}) {
+    const d = o.dur ?? 0.52;
+    tl.fromTo(el, { opacity: 0, y: o.y ?? 12 }, { opacity: 1, y: 0, duration: d, ease: CM.EASE_ENTER }, t);
+    return t + d;
+  };
+  // A surface arriving as a material: blur and scale together on a critically damped spring.
+  CM.materialize = function (tl, el, t, o = {}) {
+    const s = CM.spring(o.response ?? 0.45, 1);
+    tl.fromTo(el, { opacity: 0, scale: o.from ?? 0.96, y: o.y ?? 10, filter: `blur(${o.blur ?? 10}px)` },
+      { opacity: 1, scale: 1, y: 0, filter: "blur(0px)", duration: s.dur, ease: s.ease }, t);
+    return t + s.dur;
+  };
+  const _pop = CM.pop, _blurIn = CM.blurIn, _ticks = CM.ticks, _count = CM.count;
+  CM.pop = function (tl, el, t, o = {}) { return CM.isApple(el) ? CM.materialize(tl, el, t, {}) : _pop(tl, el, t, o); };
+  CM.blurIn = function (tl, el, t, o = {}) { return CM.isApple(el) ? CM.fadeUp(tl, el, t, {}) : _blurIn(tl, el, t, o); };
+  CM.ticks = function (tl, rows, times, o = {}) {
+    if (!CM.isApple(rows)) return _ticks(tl, rows, times, o);
+    rows.forEach((r, i) => {
+      const t = times[i] ?? (times[times.length - 1] + 0.3 * (i - times.length + 1));
+      CM.fadeUp(tl, r, t);
+      const tick = r.querySelector(".fk-tick, .ap-check");          // the tick fades in as it grows from 70 %
+      if (tick) tl.fromTo(tick, { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: CM.EASE_UI }, t + 0.1);
+    });
+    return (times[rows.length - 1] ?? 0) + 0.52;
+  };
+  CM.count = function (tl, el, t, from, to, o = {}) {
+    if (!CM.isApple(el)) return _count(tl, el, t, from, to, o);
+    return _count(tl, el, t, from, to, Object.assign({}, o, { dur: o.dur ?? 1.0, ease: CM.EASE_ENTER }));
+  };
+
   window.CM = CM;
 })();

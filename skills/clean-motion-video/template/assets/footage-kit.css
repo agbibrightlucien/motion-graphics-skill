@@ -190,3 +190,110 @@
 .fk-cap.fk-cap-box .fk-capbox { background: var(--fk-accent); color: #fff; border-radius: 14px; }
 .fk-cap.fk-cap-line .fk-capbox { background: none; border-radius: 0; padding: 0 8px 8px; box-shadow: inset 0 -10px 0 var(--fk-accent);
   text-shadow: 0 4px 18px rgba(0,0,0,0.6); }
+
+/* ---------------------------------------------------------------- style take (take.py) */
+/* karaoke captions: small, white, uppercase; each word lights up as it is spoken */
+.tk-kar { position: absolute; left: 90px; right: 90px; text-align: center; opacity: 0;
+  font: 800 50px/1.18 "Montserrat", sans-serif; text-transform: uppercase; letter-spacing: .01em;
+  color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.9), 0 2px 16px rgba(0,0,0,.85); }
+.tk-kar i { font-style: normal; opacity: .62; }
+.tk-kar.tk-kar-dark { color: #111; text-shadow: none; }
+/* one big fact behind the head (the beat's cutout is drawn over it) */
+.tk-big { position: absolute; left: 0; right: 0; text-align: center; font: 900 220px/1 "Montserrat", sans-serif;
+  color: #fff; letter-spacing: -.04em; text-shadow: 0 10px 50px rgba(0,0,0,.35); white-space: nowrap; }
+/* proof: the real thing on a card over the dimmed speaker, a red marker ring drawn on */
+.tk-dim { position: absolute; inset: 0; background: rgba(10,10,10,.62); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); }
+.tk-card { position: absolute; left: 130px; top: 300px; width: 820px; height: 1080px; background: #f7f5ef; padding: 18px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+.tk-card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tk-ring { position: absolute; overflow: visible; }
+.tk-ring path { fill: none; stroke: #E0201B; stroke-width: 14px; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+/* list board: light grid, outlined buttons stacking in */
+.tk-grid { position: absolute; inset: 0; background-color: #e9e9e9;
+  background-image: linear-gradient(rgba(0,0,0,.07) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,.07) 2px, transparent 2px),
+  radial-gradient(circle at 50% 45%, #fafafa 0%, #d8d8d8 78%);
+  background-size: 90px 90px, 90px 90px, 100% 100%; }
+.tk-list { position: absolute; left: 0; right: 0; top: 520px; }
+.tk-btn { width: 520px; padding: 26px 0; margin: 0 auto 34px; border-radius: 22px; background: #fff; border: 3px dashed #222;
+  box-shadow: 0 10px 0 #222; text-align: center; font: 800 48px/1 "Montserrat", sans-serif; text-transform: uppercase; color: #111; letter-spacing: .01em; opacity: 0; }
+/* react: one big word over the punched-in face */
+.tk-react { position: absolute; left: 0; right: 0; top: 1460px; text-align: center; opacity: 0;
+  font: 900 120px/1 "Montserrat", sans-serif; color: #fff; text-transform: uppercase; letter-spacing: -.02em;
+  text-shadow: 0 6px 0 rgba(0,0,0,.45), 0 0 40px rgba(0,0,0,.5); }
+/* the ending question (the comments are the point) */
+.tk-question { position: absolute; left: 0; right: 0; top: 230px; margin: 0 auto; width: max-content; max-width: 900px; opacity: 0;
+  background: #fff; color: #111; border-radius: 999px; padding: 24px 40px; font: 800 44px/1.1 "Montserrat", sans-serif;
+  box-shadow: 0 14px 40px rgba(0,0,0,.3); }
+
+/* =====================================================================================
+   APPLE DESIGN LAYER v2 (root data-design="apple", the default for style B)
+   Follows the installed skills: apple-design (Emil Kowalski; Apple's WWDC talks) and design-taste-frontend.
+   - Surfaces are "barely there": one step off the ground, a 1px hairline, no blurred shadow at rest
+     (dark: a 1px inner top highlight). Glass only where a surface floats over video: blur + saturate + a bright top edge.
+   - Two levels at most: card > content. Never a card in a card.
+   - Type: Inter (closest free face to SF Pro), sentence case. Tracking is size-specific (Inter's dynamic metrics:
+     -0.022em at display sizes, about -0.011em at body, about 0 at caption); leading tight on big type, looser on text.
+   - Colour: one accent per video (theme.py), never violet; running text in the ink, muted only for labels.
+   - Motion lives in cm-kit.js (critically damped springs, word-mask headline rise, blur+scale materialise).
+   ===================================================================================== */
+[data-design="apple"] .fk-ground,
+[data-design="apple"] .fk-ground.grid,
+[data-design="apple"] .fk-ground.dots,
+[data-design="apple"] .fk-ground.glow { background: var(--fk-bg); }
+[data-design="apple"] .fk-kicker { font-weight: 600; font-size: 40px; line-height: 1.2; letter-spacing: -0.012em; text-transform: none;
+  color: var(--fk-accent-ink, var(--fk-accent)); }
+[data-design="apple"] .fk-head { font-weight: 700; font-size: 88px; line-height: 1.06; letter-spacing: -0.022em; text-transform: none; color: var(--fk-ink); }
+[data-design="apple"] .fk-head b { color: var(--fk-accent-ink, var(--fk-accent)); font-weight: 700; }
+[data-design="apple"] .fk-head::after { display: none; }
+[data-design="apple"] .fk-head .aw { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+[data-design="apple"] .fk-head .aw > span { display: inline-block; }
+[data-design="apple"] .fk-sub { font-weight: 400; font-size: 40px; line-height: 1.3; letter-spacing: -0.011em; text-transform: none; color: var(--fk-muted); }
+[data-design="apple"] .fk-card, [data-design="apple"] .fk-tile { border-radius: 40px; box-shadow: inset 0 0 0 1px var(--fk-line), var(--fk-rim, 0 0 0 0 transparent); }
+[data-design="apple"] .fk-label { font-weight: 500; font-size: 31px; letter-spacing: 0; text-transform: none; color: var(--fk-muted); }
+[data-design="apple"] .fk-pill { background: var(--fk-glow); color: var(--fk-accent-ink, var(--fk-accent)); font-weight: 600; font-size: 31px;
+  letter-spacing: -0.005em; text-transform: none; padding: 10px 24px; }
+[data-design="apple"] .fk-num { font-weight: 700; letter-spacing: -0.022em; font-variant-numeric: tabular-nums; }
+[data-design="apple"] .fk-row { font-weight: 500; letter-spacing: -0.011em; }
+[data-design="apple"] .fk-tick svg path { stroke: var(--fk-on-accent, #fff); }
+[data-design="apple"] .fk-win { box-shadow: inset 0 0 0 1px var(--fk-line); }
+[data-design="apple"] .fk-photo { box-shadow: inset 0 0 0 1px var(--fk-line); }
+/* glass: the one translucent material, only over video (A5 floating card) */
+[data-design="apple"] .fk-glass { background: var(--fk-glass) !important; backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  box-shadow: inset 0 1px 0 var(--fk-glass-edge), inset 0 0 0 1px var(--fk-line), 0 18px 50px rgba(0,0,0,0.18) !important; }
+[data-design="apple"] .fk-quote, [data-design="apple"] .fk-react, [data-design="apple"] .tk-react { font-weight: 700; letter-spacing: -0.022em; text-transform: none; }
+
+/* ---- Apple components (ap-*): the building blocks of style B panels ----
+   Type scale = Apple's iOS text styles at ~2.6x for a 1080 px frame: large title 88/700, title2 58/700, title3 52/600,
+   headline 44/600, body 42/400, subhead 40/400, footnote 34/400, caption 31/500. Never below 30 px.
+   Icons: theme.sym(name) — one original line set (2 px on a 24 grid, round caps), coloured by the text. */
+.ap-widget { background: var(--fk-card); border-radius: 44px; padding: 34px 38px 36px; box-shadow: inset 0 0 0 1px var(--fk-line), var(--fk-rim, 0 0 0 0 transparent);
+  font-family: "Inter", sans-serif; color: var(--fk-ink); text-align: left; position: relative; }
+.ap-wlabel { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 34px; line-height: 1.2; letter-spacing: -0.006em;
+  color: var(--fk-accent-ink, var(--fk-accent)); }
+.ap-wlabel svg { width: 36px; height: 36px; flex: none; }
+.ap-wnum { font-weight: 700; font-size: 150px; line-height: 1; letter-spacing: -0.022em; color: var(--fk-ink); font-variant-numeric: tabular-nums;
+  margin-top: 16px; white-space: nowrap; }
+.ap-wnum small { font-weight: 600; font-size: 44px; letter-spacing: -0.01em; color: var(--fk-muted); margin-left: 8px; }
+.ap-wsub { font-weight: 400; font-size: 34px; line-height: 1.3; letter-spacing: -0.008em; color: var(--fk-muted); margin-top: 10px; }
+.ap-list { background: var(--fk-card); border-radius: 40px; box-shadow: inset 0 0 0 1px var(--fk-line), var(--fk-rim, 0 0 0 0 transparent); padding: 0 0 0 34px;
+  font-family: "Inter", sans-serif; text-align: left; overflow: hidden; }
+.ap-row { display: flex; align-items: center; gap: 24px; height: 108px; padding-right: 34px; font-weight: 400; font-size: 42px; letter-spacing: -0.011em; color: var(--fk-ink); }
+.ap-row + .ap-row { box-shadow: inset 0 1px 0 var(--fk-line); }
+.ap-row .ap-trail { margin-left: auto; font-weight: 400; font-size: 38px; color: var(--fk-muted); }
+.ap-check { width: 50px; height: 50px; flex: none; color: var(--fk-accent); }
+.ap-check svg { width: 100%; height: 100%; display: block; }
+.ap-btn { display: inline-flex; align-items: center; gap: 14px; padding: 24px 46px; border-radius: 999px; background: var(--fk-accent); color: var(--fk-on-accent, #fff);
+  font-family: "Inter", sans-serif; font-weight: 600; font-size: 42px; letter-spacing: -0.011em; }
+.ap-btn svg { width: 38px; height: 38px; }
+.ap-capsule { display: inline-flex; align-items: center; gap: 10px; padding: 10px 24px; border-radius: 999px; background: var(--fk-glow);
+  color: var(--fk-accent-ink, var(--fk-accent)); font-family: "Inter", sans-serif; font-weight: 600; font-size: 31px; letter-spacing: -0.004em; }
+.ap-capsule svg { width: 30px; height: 30px; }
+.ap-axis { font-family: "Inter", sans-serif; font-weight: 500; font-size: 31px; color: var(--fk-muted); font-variant-numeric: tabular-nums; }
+.ap-bar { border-radius: 18px; background: var(--fk-tile); }
+.ap-bar.on { background: var(--fk-accent); }
+.ap-tile { border-radius: 24%; background: var(--fk-accent); display: flex; align-items: center; justify-content: center; color: var(--fk-on-accent, #fff);
+  position: relative; flex: none; }
+.ap-tile.dim { background: var(--fk-tile); color: var(--fk-muted); box-shadow: inset 0 0 0 1px var(--fk-line); }
+.ap-tile svg { width: 36%; height: 36%; }
+.ap-tile .ap-no { position: absolute; left: 14px; bottom: 10px; font: 600 30px "Inter", sans-serif; font-variant-numeric: tabular-nums; }

@@ -27,7 +27,100 @@ patterns, **not** that creator's colours or topics: palette and imagery come fro
 - **Script shape** of the user's talk (don't rewrite their words; pick the beats): a hook claim in the first
   second → one line of context → 3–5 concrete beats → a face-beat reaction between them → CTA on face.
 
-## Style A and its layouts (the default; B and fused are retired)
+## Style B: the default for talking videos (A's graphics + take's face beats)
+
+A user watched the take test and kept its zooms and pacing, but wanted style A's motion graphics back and found the
+captions, the text behind the head, the proof card, the list board and the question pill unnecessary. So style B is the fusion:
+- **Graphics beats** are style A's split beats: the same five layouts (A1/A2/A4/A5/A6), the per-video look, head
+  pop-outs and panels, designed per beat in the project's build script.
+- **Face beats** use take's framing: wide and tight take turns beat to beat (the hook is tight), quick push-ins
+  (~13%, 0.32 s) on the word that matters, every zoom capped by the head envelope. A short reaction line can become
+  a react beat (a punch-in plus one word).
+- **No captions** (plan `"captions": {"off": true}`), no fact/proof/list/question elements.
+- Like A, never three face beats in a row (the third becomes a split). `beats` defaults to `--style B`.
+- In a build script, write face beats with `F.take.beat_html(s, e, face)` and split beats with `F.split_html(...)` as in A.
+  Set framing and push-ins with `F.take.plan_face_beats(scenes, timing_scenes, plan, face)` after choosing layouts,
+  then `F.assign_variants`. Dense panels (checklists, grids) read better on A2/A6 than on the A5 floating card.
+- Add a soft whoosh (≤ 0.1) on each push-in and pops on panel items (SFX ≤ 0.22), plus a quiet music bed.
+
+The old cinematic style B (full-frame face + full-screen cutaways) is now `--style cinematic` (retired).
+
+## Apple design and a theme per video (style B default)
+
+**Load the `apple-design` skill (primary) and `design-taste-frontend` before designing any panel** (SKILL.md, Design
+skills). The user rejected two earlier "Apple-like" passes (shadowed cards, filled icons, generic eases) before these
+skills were adopted. The kit now encodes them:
+
+**Theme per video** (`theme.py`; `beats --style B` runs it, or `FOOT theme <dir> [--mode light|dark|tint] [--accent red]`):
+accent = the Apple system colour nearest the outfit, else the background, else a rotation (blue, teal, orange, green,
+cyan, pink: never violet); mode = tint (strong outfit colour), dark (dim scene) or light. Plan `"theme"` +
+`"palette": "auto"` + `"design": "apple"`; `scaffold` writes the variables into the project's footage-kit.css.
+
+**Surfaces** (design-taste-frontend cards): one step off the ground, a 1px hairline (`--fk-line`), no blurred shadow at
+rest; dark mode adds a 1px inner top highlight (`--fk-rim`). Two levels at most (card > content), never a card in a
+card. Glass (`--fk-glass`, blur 24 + saturate 180% + a bright top edge) only where a surface floats over video (A5).
+Grounds are flat.
+
+**Type** (apple-design typography): Inter, sentence case; tracking by size (Inter's dynamic metrics: −0.022 em at
+display sizes, −0.011 em at body, ~0 at caption); leading 1.06 on the 88 px headline, 1.3 on text. Scale: large title
+88/700, title2 58/700, title3 52/600, headline 44/600, body 42/400, subhead 40/400, footnote 34/400, caption 31/500.
+Running text in the ink; muted only for labels. Nothing under 30 px.
+
+**Components** (`ap-*`): `ap-widget` (icon + label in the accent, one big tabular number, a muted line), `ap-list` /
+`ap-row` / `ap-check` (inset grouped list), `ap-btn` (filled capsule), `ap-capsule` (tinted), `ap-bar` / `ap-axis`
+(Health-style bars), `ap-tile` (app-icon tile). Line charts: one accent line + a soft gradient area. Icons:
+`F.theme.sym(name)`, one original line set (2 px on a 24 grid, round caps) that takes the text colour.
+
+**Motion** (`cm-kit.js`, automatic under `data-design="apple"`):
+- `CM.spring(response, damping)` gives real spring easing; `CM.SPRING` is the house curve (critically damped, response 0.45).
+- `CM.materialize`: surfaces arrive with blur and scale together. `CM.pop` maps to it.
+- `CM.riseWords`: headlines rise line by line out of word masks (700 ms, 80 ms apart). Split beats use it automatically.
+- `CM.fadeUp`: kicker, sub, list rows and anything that follows fade up 12 px (520 ms). `CM.blurIn` maps to it.
+- Ticks grow from 70 % as they fade in.
+- Counters ease out over about 1 s.
+- Nothing bounces, and stages never slide in. One entrance per beat: the words.
+
+Dense panels go on A2/A6 (or A1/A4), not the A5 floating card (it shrinks them below the type floor).
+
+## Style take (`--style take`): the face-beat engine behind style B
+
+A user picked this as the style for their own talking videos, where they sit or hold the phone in a selfie and talk
+about whatever they think is worth saying. It combines what works in their own hits (one honest take straight to camera,
+the stance in the first sentence, a question at the end) with a reference creator's measured editing (15 videos analysed):
+wide and tight framing that take turns on every cut, quick push-ins on the word that matters, small word-by-word
+captions, proof with a hand-drawn red circle, list boards, and big facts behind the head. Style A stays for
+explainer-type videos. The code is `scripts/take.py`; `footage.py` uses it for `beats`, `cutout` and `scaffold`.
+
+| Beat `layout` | What it shows | Plan fields |
+|---|---|---|
+| `face` (most beats) | the speaker full frame; `frame` takes turns wide (1.0) / tight (~1.22, capped by the head), and the first beat is tight (the hook) | `frame`, `push` {word, t} |
+| `fact` | one big fact (a price, a number, a name) **behind** the head: the beat's cutout is drawn over it, so only its lower third hides | `big` (needs `cutout`) |
+| `proof` | the real thing (screenshot, receipt, notice, post) on a card over the dimmed speaker, with a red marker circle drawn on | `image`, `circle` [x,y,w,h] % of the card, `circle_t` |
+| `list` | light grid board; outlined buttons stack in one per point | `items`, `item_t` |
+| `react` | a hard punch-in (~1.3, capped) on the speaker's own face with one big word: the punchline beat | `word` |
+
+- **Measured reference numbers:** a cut every 2.5 s, push-ins of about +13% over 0.32 s (fast, `power3.out`), the
+  first word and the first zoom at about 0.08 s, about 13 zoom moves a minute. A user talks about 12% slower (191 vs 216
+  wpm) and films in one take, so the framing switches land on the beat boundaries (~3–4 s), not on a 2.5 s timer.
+- **Push-ins** go on numbers and prices, stance words (not, never, wrong, scam, nobody, why, now, but, actually…), or
+  names inside a sentence. Beats ≥ 3.2 s always get one (on the longest word if nothing stands out). Edit `push` per beat.
+- **Every zoom is capped** by the whole-edit head envelope (`take.head_limit`), so the top of the head never leaves the
+  frame (close selfies cap lower than sitting shots with headroom).
+- **Captions:** karaoke style. 3–4 words per chunk, each word lights up as it's spoken (upcoming words at 62%), small
+  white uppercase Montserrat 800, under the chin (y 1420–1500, inside every app's safe zone), dark text on list
+  boards, none on react beats. **This is a per-video switch:** plan `"captions": true` (the default) or `false`. With this
+  style, a user asked for the switch instead of the old "no captions on full-face shots" rule.
+- **Ending:** plan `"question"` (for example "What would you pay?") pops a question pill on the last beat for the comments.
+  No outro, no "What's next?" card.
+- **Spacing:** `beats` suggests at most one fact/proof/react every ~12 s, and only when the words call for it ("look at
+  this", a receipt or screenshot → proof; a price or a number → fact; "chai", "ei", "wow" as a short beat → react).
+  Lists are set by hand (`items`). Everything else is face.
+- **No meme clips.** The reference creator cuts to Nollywood/TV memes as punchlines; those are copyrighted, so the
+  react beat (the speaker's own face) does that job. Add a soft whoosh on push-ins and a hit on react beats (SFX ≤ 0.22).
+- Workflow: `ingest` → `review_joins` → `beats --style take` → set `items` / `image` / `big` / `question` in plan.json
+  → `cutout` (fact beats only) → `scaffold` → `cmv.py assemble` → check → snapshot every ~1.5 s → render → master.
+
+## Style A and its layouts (B's graphics beats; the old cinematic B and fused are retired)
 
 A user chose style A (graphics + the face) as the house style and retired B and fused (their code still works
 with `--style B|fused`, but don't offer them). To keep videos from looking like one template, style A has **five

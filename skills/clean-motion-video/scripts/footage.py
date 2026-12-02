@@ -10,14 +10,20 @@ Usage (python -I -u <skill>/scripts/footage.py <command> ...):
         re-transcribed on the edit timeline (assets/footage/words.json). The face position
         is measured from one frame (plan.json "face"). Writes assets/footage/cuts.json and
         prints what was kept and dropped, so the cut can be checked before building.
-  beats <dir> [--style A|B|fused] [--min 1.4] [--max 4.0] [--force]
+  beats <dir> [--style B|A|take|cinematic|fused] [--min 1.4] [--max 4.0] [--force]
         Split the edit's words into beats (one sentence or clause each) and write plan.json
         scenes (with a suggested "layout": split | face | cut) and timing.json for cmv.py assemble.
         Styles (references/footage.md): A = split + face (panel over a face window, head pop-out);
-        B = cinematic + cutaways (full-frame face, full-screen cutaways with the voice running on);
+        B = A's split graphics beats + take's face beats (wide/tight framing, push-ins), no captions (the user's default);
+        cinematic = the retired old B (full-frame face, full-screen cutaways with the voice running on);
         fused = B's face and cutaways + A's split panel for facts/numbers/lists. Saved as plan "style".
         Style A (the default) also picks the video's layouts (A1 classic, A2 flip, A4 big stage, A5 floating card,
         A6 half and half) and a look (window, ground, enter, caption): plan "variants", "look", a beat's "variant".
+        take = the user's personal style (take.py): face-first, wide/tight framing alternating per beat, quick push-ins
+        on the word that matters, karaoke captions (plan "captions": true|false), and fact / proof / list / react beats.
+  theme <dir> [--mode light|dark|tint] [--accent red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown]
+        Pick this video's Apple-style theme from its own colours (outfit -> accent, scene -> light/dark/tint), or force
+        one. Style B does this in `beats`; the result is plan "theme" (+ "palette": "auto", "design": "apple").
   face <dir>
         Re-measure the head over the whole edit (the range it moves in) and save it as plan "face".
   cutout <dir> [--quality balanced] [--all] [--force]
@@ -40,6 +46,12 @@ _spec = importlib.util.spec_from_file_location("cmv", os.path.join(HERE, "cmv.py
 cmv = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cmv)
 load, save, snap, ffmpeg, duration, norm, opt = cmv.load, cmv.save, cmv.snap, cmv.ffmpeg, cmv.duration, cmv.norm, cmv.opt
+_hspec = importlib.util.spec_from_file_location("theme", os.path.join(HERE, "theme.py"))
+theme = importlib.util.module_from_spec(_hspec)
+_hspec.loader.exec_module(theme)
+_tspec = importlib.util.spec_from_file_location("take", os.path.join(HERE, "take.py"))
+take = importlib.util.module_from_spec(_tspec)
+_tspec.loader.exec_module(take)
 
 W, H, FPS = 1080, 1920, 30
 FILLERS = {"um", "umm", "uh", "uhh", "uhm", "er", "erm", "ehm", "hmm", "mm", "mmm", "ah", "eh"}
@@ -383,6 +395,31 @@ def measure_face_range(d, video, n=14):
     return face
 
 
+def pick_theme(d, plan, force=None):
+    """Read the video's colours (outfit, background) -> an Apple-style theme + accent for this video (theme.py)."""
+    force = force or (plan.get("theme") or {}).get("force")
+    t = theme.pick(fdir(d, "edit.mp4"), plan.get("face") or {}, os.path.basename(d), force)
+    if force:
+        t["force"] = force
+    plan["theme"], plan["palette"] = t, "auto"
+    print(f"theme: {t['mode']} + {t['accent']} ({t['why']})")
+    return t
+
+
+def cmd_theme(args):
+    """(Re)pick this video's theme from its colours, or force one: theme <dir> [--mode light|dark|tint] [--accent red]."""
+    d = os.path.abspath(args[0])
+    plan = load(os.path.join(d, "plan.json"), {}) or {}
+    force = {k: v for k, v in (("mode", opt(args, "--mode", None)), ("accent", opt(args, "--accent", None))) if v}
+    plan.pop("theme", None)
+    plan.setdefault("design", "apple")
+    pick_theme(d, plan, force or None)
+    if plan.get("look") is not None:
+        plan["look"]["design"] = plan["design"]
+    save(os.path.join(d, "plan.json"), plan)
+    print("saved; re-run scaffold (or the project's build script) and assemble to apply it")
+
+
 def cmd_face(args):
     """Re-measure the head over the whole edit and save it as plan "face" (then rebuild the scenes)."""
     d = os.path.abspath(args[0])
@@ -558,7 +595,7 @@ def cmd_ingest(args):
 def suggest_layout(text, n, style="A"):
     has_fact = bool(re.search(r"\d|%|\bGH|cedi|first|second|third|number|step|list|versus|vs\b", text, re.I))
     proper = len(re.findall(r"(?<![.!?]\s)(?<!^)\b[A-Z][a-z]+", text)) > 0
-    if style == "B":                       # face is home; things and facts go full-screen
+    if style == "cinematic":               # (the retired old B) face is home; things and facts go full-screen
         return "cut" if (has_fact or proper) else "face"
     if style == "fused":                   # facts -> A's split panel, named things -> B's cutaway, else face
         return "split" if has_fact else ("cut" if proper else "face")
@@ -579,8 +616,9 @@ def cmd_beats(args):
             os.path.exists(os.path.join(d, "compositions", f"{s['id']}.html")) for s in plan["scenes"]):
         raise SystemExit("beats already designed (compositions exist); pass --force to re-split (designs are kept on disk)")
     edur = duration(fdir(d, "edit.mp4"))
-    style = (style_arg or plan.get("style") or "A").strip()
-    style = {"a": "A", "b": "B", "ab": "fused", "a+b": "fused", "fusion": "fused"}.get(style.lower(), style)
+    style = (style_arg or plan.get("style") or "B").strip()        # B is the default since 2026-11-29
+    style = {"a": "A", "b": "B", "ab": "fused", "a+b": "fused", "fusion": "fused", "t": "take", "the take": "take",
+             "cine": "cinematic"}.get(style.lower(), style)
     plan["style"] = style
 
     groups, cur = [], []
@@ -613,15 +651,24 @@ def cmd_beats(args):
     run = 0
     for s, t in zip(scenes, tscenes):
         run = run + 1 if s["layout"] == "face" else 0
-        if run >= 3:
-            s["layout"] = "split" if style == "A" else "cut"; run = 0
-    if style in ("B", "fused") and scenes:
+        if run >= 3 and style != "take":
+            s["layout"] = "split" if style in ("A", "B") else "cut"; run = 0
+    if style in ("cinematic", "fused") and scenes:
         scenes[-1]["layout"] = "face"; scenes[-1]["end"] = True      # last beat ends on the face (player card only if plan "player_card")
-    if style == "A":
+    if style == "take":                    # the personal style: face-first, framing and push-ins (take.py)
+        take.plan_beats(scenes, tscenes, plan, plan.get("face") or {"cx": 540, "top": 420, "head_w": 420})
+    if style == "B":                       # style B = A's graphics beats + take's face framing and push-ins, no captions
+        take.plan_face_beats(scenes, tscenes, plan, plan.get("face") or {"cx": 540, "top": 420, "head_w": 420})
+        plan.setdefault("design", "apple")
+        if plan.get("palette", "auto") in ("auto", "ghana") and not plan.get("theme"):
+            pick_theme(d, plan)
+    if style in ("A", "B"):
         seed = os.path.basename(d) + f"{edur:.2f}"
         nsplit = sum(1 for x in scenes if x.get("layout") == "split")
         plan.setdefault("variants", pick_variants(seed, 4 if nsplit >= 10 else 3))
         plan.setdefault("look", pick_look(seed))
+        if plan.get("design") == "apple":
+            plan["look"]["design"] = "apple"
         assign_variants(scenes, plan["variants"])
     plan["scenes"] = scenes
     save(os.path.join(d, "plan.json"), plan)
@@ -629,9 +676,14 @@ def cmd_beats(args):
                                           "voice_track": {"src": "assets/voice/full.wav", "at": 0.0,
                                                           "dur": round(duration(os.path.join(d, "assets", "voice", "full.wav")), 3)}})
     for s, t in zip(scenes, tscenes):
-        print(f"{s['id']:5s} {t['start']:6.2f} +{t['duration']:5.2f}  {s['layout']:5s} {s.get('variant', ''):3s} {s['vo']}")
+        extra = s.get("variant", "") or (s.get("frame", "") + (f" push:{s['push']['word']}" if s.get("push") else "")
+                                         + (f" big:{s['big']}" if s.get("big") else "") + (f" word:{s['word']}" if s.get("word") else ""))
+        print(f"{s['id']:5s} {t['start']:6.2f} +{t['duration']:5.2f}  {s['layout']:5s} {extra:24s} {s['vo']}")
     print(f"style {style}: total {snap(edur)} s, {len(scenes)} beats. Edit \"layout\" per beat in plan.json, then run scaffold.")
-    if style == "A":
+    if style == "take":
+        print("take: captions are ON (plan \"captions\": false turns them off for this video); set plan \"question\" for the "
+              "ending pill; proof beats need assets/images/<beat>.jpg; list beats need \"items\"; fact beats need `cutout`.")
+    if style in ("A", "B"):
         print(f"layouts this video: {', '.join(plan['variants'])}; look: {plan['look']} (edit plan \"variants\" / \"look\" / a beat's \"variant\")")
 
 
@@ -649,7 +701,8 @@ def cmd_cutout(args):
         cmv.hf("remove-background", edit, "-o", fdir(d, "cutout.webm"), "--quality", q)
         print("wrote assets/footage/cutout.webm"); return
     by_id = {e["id"]: e for e in timing["scenes"]}
-    todo = [s for s in plan["scenes"] if s.get("layout", "split") == "split" and s.get("variant", "A1") in POP_VARIANTS]
+    todo = [s for s in plan["scenes"] if (s.get("layout", "split") == "split" and s.get("variant", "A1") in POP_VARIANTS)
+            or s.get("layout") == "fact"]
     for n, s in enumerate(todo):
         e, out = by_id[s["id"]], fdir(d, f"cut_{s['id']}.webm")
         if os.path.exists(out) and not flag(args, "--force"):
@@ -825,6 +878,11 @@ def split_variant_html(bid, st, du, text, face, variant="A1", has_cut=False, wor
            "wipe": f'tl.fromTo($("#{bid}-in"), {{ clipPath: "inset(0 100% 0 0)" }}, {{ clipPath: "inset(0 0% 0 0)", duration: 0.35, ease: "power3.out" }}, 0);',
            "cut": ""}[enter]
     face_first = variant == "A5"
+    apple = look.get("design") == "apple"
+    # apple: the headline rises line by line out of word masks; kicker and sub fade up 12 px (design-taste-frontend motion)
+    head_js = f'CM.riseWords(tl, $("#{bid}-head"), 0.04);' if apple else f'CM.decode(tl, $("#{bid}-head"), 0.0);'
+    if apple:
+        ejs = ""                                  # one entrance only: the words, never a sliding stage
     hide_sub = f"\n    #{bid}-sub {{ display: none; }}" if variant == "A5" else ""
     stage = (f'<div id="{bid}-stage" style="position:absolute;inset:0;transform-origin:{"540px 0" if variant in ("A5", "A6") else "0 0"};'
              f'transform:{stage_tf or "none"}">\n      <div id="{bid}-in" style="position:absolute;inset:0">\n'
@@ -848,7 +906,7 @@ def split_variant_html(bid, st, du, text, face, variant="A1", has_cut=False, wor
       const tl = gsap.timeline({{ paused: true }});
       // spoken words (scene-local s): {", ".join(f"{w['text']}@{w['t']}" for w in words)}
       {ejs}
-      CM.decode(tl, $("#{bid}-head"), 0.0);
+      {head_js}
       CM.blurIn(tl, $("#{bid}-kick"), 0.0, {{ dur: 0.25 }});
       CM.blurIn(tl, $("#{bid}-sub"), 0.3, {{ dur: 0.25 }});
       tl.fromTo(root, {{ opacity: 1 }}, {{ opacity: 1, duration: {du} }}, 0);
@@ -1003,7 +1061,7 @@ def overlay_html(timing, plan):
     capstyle = (plan.get("look") or {}).get("caption", "pop")
     cap = plan.get("captions", {}) if isinstance(plan.get("captions"), dict) else {}
     style = plan.get("style", "A")
-    gold = style in ("B", "fused")
+    gold = style in ("cinematic", "fused")
     nwords, off = int(cap.get("words", 3 if gold else 1)), cap.get("off", False)
     on_face = cap.get("face", False)      # full-face beats stay clean by default (the face carries them)
     chunks = []
@@ -1071,7 +1129,7 @@ def ensure_kit(d, plan):
     tpl = os.path.join(cmv.SKILL, "template", "assets")
     shutil.copy2(os.path.join(tpl, "footage-kit.css"), os.path.join(d, "assets", "footage-kit.css"))
     kit = os.path.join(d, "assets", "cm-kit.js")
-    if not os.path.exists(kit) or "CM.decode" not in open(kit, encoding="utf-8").read():
+    if not os.path.exists(kit) or "CM.riseWords" not in open(kit, encoding="utf-8").read():   # refresh when the kit gains motion
         shutil.copy2(os.path.join(tpl, "cm-kit.js"), kit)
     idx = os.path.join(d, "index.html")
     s = open(idx, encoding="utf-8").read()
@@ -1079,6 +1137,15 @@ def ensure_kit(d, plan):
         s = s.replace('<link rel="stylesheet" href="assets/cm-kit.css" />',
                       '<link rel="stylesheet" href="assets/cm-kit.css" />\n    <link rel="stylesheet" href="assets/footage-kit.css" />')
     pal = plan.get("palette", "ghana")
+    if pal == "auto" and (plan.get("theme") or {}).get("vars"):
+        with open(os.path.join(d, "assets", "footage-kit.css"), "a", encoding="utf-8") as fh:
+            fh.write("\n/* this video's theme (footage.py theme): " + plan["theme"].get("why", "") + " */\n" + theme.css(plan["theme"]["vars"]))
+    des = plan.get("design")
+    if des:
+        if "data-design=" in s:
+            s = re.sub(r'data-design="[^"]*"', f'data-design="{des}"', s, count=1)
+        else:
+            s = s.replace('data-composition-id="main"', f'data-composition-id="main"\n      data-design="{des}"', 1)
     if "data-palette=" in s:
         s = re.sub(r'data-palette="[^"]*"', f'data-palette="{pal}"', s, count=1)
     else:
@@ -1105,7 +1172,12 @@ def cmd_scaffold(args):
         p = os.path.join(d, "compositions", f"{s['id']}.html")
         if os.path.exists(p) and not flag(args, "--force"):
             continue
-        if s.get("layout") == "cut":
+        if plan.get("style") == "B" and s.get("layout") in ("face", "react"):
+            html = take.beat_html(s, e, face)
+        elif plan.get("style") == "take":
+            cs = f"assets/footage/cut_{s['id']}.webm" if os.path.exists(fdir(d, f"cut_{s['id']}.webm")) else None
+            html = take.beat_html(s, e, face, cs, plan.get("question") if s.get("end") else None)
+        elif s.get("layout") == "cut":
             html = cut_html(s["id"], e["start"], e["duration"], s["vo"], face, e.get("words", []), s.get("cut", "photo"), s.get("bubble", False))
         elif s.get("layout") == "face":
             html = face_html(s["id"], e["start"], e["duration"], s.get("zoom", ZOOMS[nz % len(ZOOMS)]), face); nz += 1
@@ -1120,7 +1192,8 @@ def cmd_scaffold(args):
                               f"assets/footage/cut_{s['id']}.webm" if beat_cut else None,
                               s.get("variant"), face, plan.get("look"))
         open(p, "w", encoding="utf-8").write(html); wrote += 1
-    open(os.path.join(d, "compositions", "overlay.html"), "w", encoding="utf-8").write(overlay_html(timing, plan))
+    ovh = take.overlay_html(timing, plan, face) if plan.get("style") == "take" else overlay_html(timing, plan)
+    open(os.path.join(d, "compositions", "overlay.html"), "w", encoding="utf-8").write(ovh)
     ov = [o for o in plan.get("overlays", []) if o.get("id") != "overlay"]
     ov.append({"id": "overlay", "src": "compositions/overlay.html", "start": 0, "duration": timing["total"]})
     plan["overlays"] = ov
@@ -1133,4 +1206,5 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         print(__doc__); sys.exit(1)
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {"ingest": cmd_ingest, "beats": cmd_beats, "cutout": cmd_cutout, "scaffold": cmd_scaffold, "face": cmd_face}[cmd](rest)
+    {"ingest": cmd_ingest, "beats": cmd_beats, "cutout": cmd_cutout, "scaffold": cmd_scaffold, "face": cmd_face,
+     "theme": cmd_theme}[cmd](rest)
